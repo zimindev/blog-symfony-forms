@@ -1,0 +1,14 @@
+{{ form_start(form) }}
+  {{ form_errors(form) }}
+
+  {{ form_row(form.email) }}
+
+  <div class="field">
+    {{ form_label(form.guests) }}
+    {{ form_widget(form.guests, {attr: {class: 'input', min: 1, max: 8}}) }}
+    {{ form_errors(form.guests) }}
+    {{ form_help(form.guests) }}
+  </div>
+
+  <button>Book</button>
+{{ form_end(form) }}

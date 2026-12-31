@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Symfony Forms: Create, Handle and Render | Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://blog.zimin.dev/symfony-forms-create-handle-render/">
+  <style>
+    /* demo page: background, font and form controls */
+    :root { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font: 1rem/1.5 system-ui, sans-serif; color: #e6edf3; background: #0d1117; }
+    a { color: #79c0ff; }
+    code { padding: 2px 6px; background: #21262d; border-radius: 5px; }
+    button { padding: 11px 20px; font: inherit; color: #fff; background: #1f6feb; border: 0; border-radius: 10px; cursor: pointer; }
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { padding: 10px 12px; font: inherit; border: 2px solid #484f58; border-radius: 10px; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<label for="code">Change the code and press Run (or Ctrl+Enter). Helpers of this demo: template(), visit(), submit(), page_text()</label>
+<textarea id="code" rows="16" spellcheck="false" autocapitalize="off">&lt;?php
+namespace App;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\{ChoiceType, EmailType, IntegerType, SubmitType};
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\HttpFoundation\{Request, Response};
+use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Validator\Constraints as Assert;
+
+class Booking
+{
+    #[Assert\NotBlank, Assert\Email] public ?string $email = null;
+    #[Assert\Range(min: 1, max: 8)] public ?int $guests = 2;
+    public string $hall = 'garden';
+}
+
+class BookingType extends AbstractType
+{
+    public function buildForm(FormBuilderInterface $builder, array $options): void
+    {
+        $builder
+            -&gt;add('email', EmailType::class)
+            -&gt;add('guests', IntegerType::class, ['label' =&gt; 'How many of you?'])
+            -&gt;add('hall', ChoiceType::class, ['choices' =&gt; ['Garden' =&gt; 'garden', 'Terrace' =&gt; 'terrace']])
+            -&gt;add('save', SubmitType::class, ['label' =&gt; 'Book']);
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver-&gt;setDefaults(['data_class' =&gt; Booking::class]);
+    }
+}
+
+class BookingController extends AbstractController
+{
+    #[Route('/booking', name: 'booking')]
+    public function new(Request $request): Response
+    {
+        $booking = new Booking();
+        $form = $this-&gt;createForm(BookingType::class, $booking);
+        $form-&gt;handleRequest($request);
+
+        if ($form-&gt;isSubmitted() &amp;&amp; $form-&gt;isValid()) {
+            // here we save to the database
+            $this-&gt;addFlash('success', "A table in the $booking-&gt;hall for $booking-&gt;guests");
+            return $this-&gt;redirectToRoute('thanks');
+        }
+
+        return $this-&gt;render('booking.html.twig', ['form' =&gt; $form]);
+    }
+
+    #[Route('/thanks', name: 'thanks')]
+    public function thanks(Request $request): Response
+    {
+        return new Response(implode($request-&gt;getSession()-&gt;getFlashBag()-&gt;get('success')));
+    }
+}
+
+template('booking.html.twig', '&lt;!doctype html&gt;&lt;title&gt;Booking&lt;/title&gt;&lt;body&gt;{{ form(form) }}&lt;/body&gt;');
+
+visit('/booking', quiet: true);
+echo page_text('label'), "\n";
+
+submit('Book', ['booking[email]' =&gt; 'olena@', 'booking[guests]' =&gt; 20], quiet: true);
+echo "Errors:\n", page_text('li'), "\n";
+
+submit('Book', ['booking[email]' =&gt; 'olena@example.com', 'booking[guests]' =&gt; 4, 'booking[hall]' =&gt; 'terrace']);
+visit('/thanks');</textarea>
+<button type="button" id="run">▶ Run</button>
+<span id="status" role="status">A saved result. Run downloads PHP and Symfony (9 MB)</span>
+<pre id="output" tabindex="0">
+Email
+How many of you?
+Hall
+
+Errors:
+This value is not a valid email address.
+This value should be between 1 and 8.
+
+POST /booking → 302 → /thanks
+GET /thanks → 200
+A table in the terrace for 4
+</pre>
+  <script src="script.js"></script>
+</body>
+</html>
